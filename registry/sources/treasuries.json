@@ -1,0 +1,22 @@
+{
+  "4663:0x232b8ed6377be97813853b0ac104c4cda8378d1b": {
+    "treasury_addresses": ["0xcfaece2151502da2a21d47234ae1f08618a60a94"],
+    "emission_mechanism": "treasury",
+    "evidence": "7-day on-chain Transfer-log probe of the currentgen-ADBE token (full window, coverageFraction=1). 21 mint events (from 0x0) totaling exactly 32543000000000000000 wei went to exactly one address, 0xcfaece2151502da2a21d47234ae1f08618a60a94: its aggregated inbound total shows in=32543000000000000000 / inN=21, matching mintedCount and minted total exactly, and no other address received any mint. That same address then forwarded out=32543000000000000000 across 19 outbound transfers to other holders (mint -> treasury -> distribute pattern). The identical address (0xcfaece21...) is also the sole mint recipient for currentgen-AVGO and currentgen-QCOM in the same probe run, confirming this is a shared platform treasury, not token-specific noise."
+  },
+  "4663:0x156e175dd063a8ce274c50654ef40e0032b3fbcf": {
+    "treasury_addresses": ["0xcfaece2151502da2a21d47234ae1f08618a60a94"],
+    "emission_mechanism": "treasury",
+    "evidence": "7-day on-chain Transfer-log probe of the currentgen-AVGO token (full window, coverageFraction=1). 18 mint events (from 0x0) totaling exactly 22153000000000000000 wei all went to 0xcfaece2151502da2a21d47234ae1f08618a60a94 (aggregated inbound total in=22153000000000000000 / inN=18, exact match to mintedCount/minted; the explicit 0x0 tally row confirms out=22153000000000000000 / outN=18, i.e. every mint accounted for). No other address received any mint. Same treasury address as currentgen-ADBE and currentgen-QCOM in the same probe run."
+  },
+  "4663:0x0f17206447090e464c277571124dd2688e48aea9": {
+    "treasury_addresses": ["0xcfaece2151502da2a21d47234ae1f08618a60a94"],
+    "emission_mechanism": "treasury",
+    "evidence": "7-day on-chain Transfer-log probe of the currentgen-QCOM token (full window, coverageFraction=1). 23 mint events (from 0x0) totaling exactly 33434000000000000000 wei all went to 0xcfaece2151502da2a21d47234ae1f08618a60a94 (aggregated inbound total in=33434000000000000000 / inN=23, exact match to mintedCount/minted). No other address received any mint. Same treasury address as currentgen-ADBE and currentgen-AVGO in the same probe run — treated as a shared platform treasury across the current-generation Robinhood Chain tokenized-stock product, not a per-token coincidence."
+  },
+  "4663:0x72ead0c700f07b645a8f91badd82be5c545b9d37": {
+    "treasury_addresses": [],
+    "emission_mechanism": "unknown",
+    "evidence": "CORRECTED (controller review, Important finding) — a subsequent review of the on-chain evidence corrected the original treasury classification for the 0x72EAd0 entry (originally cataloged as NVDA-robinhood-coin-UNKNOWN-GEN). Window coverage is PARTIAL: coverageFraction=0.8571 (one of seven ~1-day chunks, blocks 47469145-48324145, failed all 3 retries with 'Missing or invalid parameters' and was not recovered). Within the covered ~85.7% of the requested 7d window: minted=0, burned=0 (no mint/burn Transfer events observed at all, consistent with the earlier state-window/migration-check finding that this token has a static totalSupply). One address, 0xcbf0e9ccb0b1f6a0edc098c156259739798e8b4d, accounts for 601 of the window's 684 transfers (88%), all outbound (out=10707308855138630922911 wei, in=0) -- a dominant one-way distributor with zero organic inflow. However, with zero mint/burn events to corroborate issuance, no explorer label (robinscan.io shows no name/tag for this address), and the token's own identity unresolved (absent from the 192-address current-generation catalog in classic-tokens-migration-check), this one-way-distributor shape cannot be distinguished from a pre-funded distributor, a broker/exchange hot wallet, or a bridge contract -- all of which would show the identical in=0/out=many pattern. This shape is modeled as 'unknown' rather than 'treasury' per this registry's classification criteria. 0xcbf0e9ccb0b1f6a0edc098c156259739798e8b4d remains named here only as the observed one-way distributor, not asserted as a treasury."
+  }
+}

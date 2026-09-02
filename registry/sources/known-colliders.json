@@ -1,0 +1,15 @@
+{
+  "_source": {
+    "method": "No Dune CSV export exists for this run (controller ruling, Task 13). These six addresses are curated directly from an internal audit — a DexScreener search for NVDA-ticker tokens on Robinhood Chain (id 4663), cross-checked against on-chain verification probes run against each candidate address. Each entry declares a ticker matching the official NVDA (0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC per seed-robinhood.json) but none is hintOfficial — their actual identity is determined at build time by buildRecords/classifyCollider (or, for 0x72EAd0, by an explicit forced classification — see controller ruling 4). Read with the same parseSeed(json, sourceUrl) reader used for seed-robinhood.json, passing the provenance string below as sourceUrl. Any entry may carry `redact_name: true` (disclosed-redaction policy, controller ruling 2026-09-01 post-Task-13): its live-verified on-chain name() is never hosted verbatim in the public data files — buildRecords substitutes a disclosed placeholder and a name-free evidence string, keeping the address so anyone can verify the ground truth themselves. Currently set on 0xca7f5323... whose on-chain name is a racial slur; verbatim restorable by flipping the flag off, a human/controller-only override.",
+    "generated_at": "2026-09-01",
+    "provenance": "DexScreener search 2026-09-01, audit probes"
+  },
+  "tokens": [
+    { "ticker": "NVDA", "address": "0xDeCF74e4AA6fF30b1612e65665AAF650BEdecbA3", "chainId": 4663, "official": false },
+    { "ticker": "NVDA", "address": "0xCac17F2cD682F6986552e303A1cBc5C893C2bF5F", "chainId": 4663, "official": false },
+    { "ticker": "NVDA", "address": "0x72EAd0C700F07B645a8f91badd82be5C545b9D37", "chainId": 4663, "official": false },
+    { "ticker": "NVDA", "address": "0xf1F3846D7aF9d6909e73C442E6d28DaAA7141E18", "chainId": 4663, "official": false },
+    { "ticker": "NVDA", "address": "0xcC1a4F7E05162e970553C93d608ad9728c0F1e18", "chainId": 4663, "official": false },
+    { "ticker": "nvda", "address": "0xca7f5323428Dcdca34A97Ca5c64765DbBf6894e4", "chainId": 4663, "official": false, "redact_name": true }
+  ]
+}

@@ -1,0 +1,18 @@
+name: check
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      # Deliberately just tests + typecheck. We do NOT run `npm run check` or
+      # `registry/scripts/build-robinhood.ts` here: those hit a live RPC
+      # endpoint to re-verify every on-chain address, which is unsuitable for
+      # CI (network-dependent, rate-limited, not hermetic). Re-verification
+      # against the live chain is a manual/scheduled step, not a PR gate.
+      - run: npx vitest run && npx tsc --noEmit
