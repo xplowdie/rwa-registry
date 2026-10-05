@@ -9,6 +9,21 @@ tokenized-stock product, how that correspondence was verified, and by what
 method — so the confidence level behind every entry is explicit rather than
 assumed.
 
+## Live data: pegproof
+
+This registry is the reference set behind **[pegproof.com](https://pegproof.com)**, a public
+observatory that tracks the tokens in this registry in near real time. It records mints,
+burns and supply changes from on-chain event logs. It also reconciles reported supply against
+the event ledger and records an incident whenever the two diverge.
+
+- **Free, citable data:** [`/v1/series`](https://pegproof.com/v1/series) and `/v1/series/{ticker}`
+  return JSON with a ready-made citation block (CC-BY-4.0, same as the data here).
+- **Per-token pages:** e.g. [pegproof.com/t/NVDA](https://pegproof.com/t/NVDA).
+- **Detailed API:** paid per request via [x402](https://x402.org) (USDC on Base,
+  $0.002–$0.01 per call), documented at [pegproof.com/docs](https://pegproof.com/docs).
+
+Figures come straight from the chain (chain ID `4663`); nothing is sourced from the issuer.
+
 ## Files
 
 - **`registry/data/robinhood-chain.json`** — the canonical registry. One
