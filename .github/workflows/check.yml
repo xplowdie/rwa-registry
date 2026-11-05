@@ -10,9 +10,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci
-      # Deliberately just tests + typecheck. We do NOT run `npm run check` or
-      # `registry/scripts/build-robinhood.ts` here: those hit a live RPC
-      # endpoint to re-verify every on-chain address, which is unsuitable for
-      # CI (network-dependent, rate-limited, not hermetic). Re-verification
-      # against the live chain is a manual/scheduled step, not a PR gate.
+      # Deliberately just tests + typecheck, with no live RPC: re-reading
+      # on-chain addresses is network-dependent, rate-limited and not
+      # hermetic, so it is a manual step, not a PR gate.
       - run: npx vitest run && npx tsc --noEmit

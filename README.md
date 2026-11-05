@@ -2,7 +2,8 @@
 
 An on-chain-verified registry of tokenized-stock contracts.
 
-**v0 scope:** Robinhood Chain (chain id `4663`), 192 current-generation tokens.
+**Scope:** Robinhood Chain (chain id `4663`): 203 Robinhood Stock Tokens, plus 102 known contracts
+that share a ticker with one of them but are not it.
 
 Each record states which on-chain contract corresponds to which
 tokenized-stock product, how that correspondence was verified, and by what
@@ -16,13 +17,17 @@ observatory that tracks the tokens in this registry in near real time. It record
 burns and supply changes from on-chain event logs. It also reconciles reported supply against
 the event ledger and records an incident whenever the two diverge.
 
+- **Free address check:** [`/v1/address/{address}`](https://pegproof.com/v1/address/0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC)
+  says whether an address is one of these tokens, a known look-alike, or unknown.
 - **Free, citable data:** [`/v1/series`](https://pegproof.com/v1/series) and `/v1/series/{ticker}`
   return JSON with a ready-made citation block (CC-BY-4.0, same as the data here).
 - **Per-token pages:** e.g. [pegproof.com/t/NVDA](https://pegproof.com/t/NVDA).
-- **Detailed API:** paid per request via [x402](https://x402.org) (USDC on Base,
+- **Detailed API:** paid per request via [x402](https://x402.org) (USDC on Base or Arbitrum One,
   $0.002–$0.01 per call), documented at [pegproof.com/docs](https://pegproof.com/docs).
+- **MCP server for agents:** `https://pegproof.com/mcp` (Streamable HTTP), listed in the MCP
+  Registry as `com.pegproof/pegproof`; see [pegproof.com/docs#mcp](https://pegproof.com/docs#mcp).
 
-Figures come straight from the chain (chain ID `4663`); nothing is sourced from the issuer.
+Supply and event figures come straight from the chain (chain ID `4663`), not from the issuer.
 
 ## Files
 
@@ -55,14 +60,17 @@ Every registry entry carries a `verification` field with one of three values:
 - **`dune-only`** — sourced from Dune Analytics query results, not from a
   direct RPC read.
 
-**v0 records are all `rpc-only`.** The candidate list was sourced from the
-rwa.xyz platform catalog, and every entry was then independently verified
+**194 records are `rpc-only` and 9 are `verified`.** The first 192
+(2026-09-02) came from the rwa.xyz platform catalog and were then verified
 on-chain: name, symbol, decimals, and supply were read live from the
-contract, and each contract's bytecode hash was recorded. No entry in this
-release is marked `verified` — that requires cross-checking against issuer
-documentation, which has not yet been done for any of these 192 tokens. The
-distinction is not cosmetic: `rpc-only` means "the chain says this," not
-"the issuer confirms this."
+contract, and each contract's bytecode hash was recorded. GLD and SHY
+(2026-09-09) were found by a scan of mints to Robinhood's emission treasury
+and read on-chain the same way. The 9 added since 2026-10-26 (ZETA, V, JPM,
+MCD, GDX, PYPL, BMNR, DIS, UBER) were also read on-chain, and their mapping
+comes from Robinhood's own published asset list
+(`api.robinhood.com/rhj/assets`), so they are `verified`. The distinction is
+not cosmetic: `rpc-only` means "the chain says this," not "the issuer
+confirms this."
 
 ## Provenance
 
@@ -84,6 +92,8 @@ three categories:
   assigned automatically.
 - **`unknown`** — everything that doesn't clearly fit either category above.
 
+It holds 102 entries today: 13 `impostor` and 89 `unknown`.
+
 One collider's on-chain name is withheld from this document because it is
 offensive. Its address is preserved in full, so anyone can independently
 read `name()` on that contract and verify the record for themselves. The
@@ -94,8 +104,8 @@ against the redacted placeholder.
 
 `emission_mechanism` is set to `treasury` only where mint-flow evidence
 directly demonstrates it — a traced, conservation-of-mass-verified path from
-mint events to a specific treasury address. In v0, that standard is met for
-**3 tokens**. Every other entry is honestly marked `unknown`: absence of
+mint events to a specific treasury address. That standard is now met for
+**182 of the 203 tokens**. The other 21 are marked `unknown`: absence of
 proof is recorded as `unknown`, never guessed as `treasury`.
 
 ## Regenerating the data
@@ -106,15 +116,21 @@ npm ci && npm run check
 
 runs the test suite, the type checker, and the CSV export.
 
-To re-verify every address against the live chain (rather than relying on
-previously recorded results):
+Each address was read on-chain (name, symbol, decimals, total supply,
+bytecode) when it was added to the registry; `registry/src/verify.ts`
+(`verifyToken`) is that reader, if you want to call it from code.
+
+To re-check a token against the live chain yourself, the pegproof
+observatory serves a read-only script per token. It only makes `eth_call`
+reads over JSON-RPC (curl and bc) and prints each on-chain figure (supply,
+multiplier, oracle) next to the value pegproof recorded, with MATCH,
+DIFFERS or NOT CHECKED:
 
 ```
-npx tsx registry/scripts/build-robinhood.ts
+curl -sO https://pegproof.com/t/NVDA/verify.sh
+less verify.sh   # read it first
+sh verify.sh
 ```
-
-This makes a live RPC call per address and rebuilds the registry data from
-that fresh read.
 
 ## Disclaimer
 

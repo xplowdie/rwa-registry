@@ -14,8 +14,9 @@ export interface RegistryRecord {
   decimals: number;
   standard: 'erc20';
   dividend_mechanism: { type: string; notes?: string } | null;
-  emission_mechanism: EmissionMechanism;            // spec §5.1: detector reads semantics from here
-  treasury_addresses: Address[];                    // may be empty when unknown — never guessed
+  emission_mechanism: EmissionMechanism;            // detector reads semantics from here
+  treasury_addresses: Address[];                    // EMISSION addresses only — may be empty when unknown — never guessed
+  redemption_addresses: Address[];                  // burn-origin/redemption addresses, disjoint from treasury_addresses — may be empty when unknown — never guessed
   oracle_feed: { provider: string; address: Address } | null;
   verification: Verification;
   status: 'active' | 'delisted' | 'unknown';

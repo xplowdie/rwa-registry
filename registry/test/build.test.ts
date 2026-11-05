@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { classifyCollider, buildRecords } from '../src/build.js';
-import type { Candidate, OnchainFacts } from '../src/types.js';
+import { classifyCollider, buildRecords, findExistingRecord, mergeSources } from '../src/build.js';
+import type { Candidate, OnchainFacts, RegistryRecord } from '../src/types.js';
 
 const OFFICIAL = '0x72EAd0C700F07B645a8f91badd82be5C545b9D37' as const;
 const FAKE = '0xDeCF74e4AA6fF30b1612e65665AAF650BEdecbA3' as const;
@@ -10,19 +10,29 @@ const facts = (addr: `0x${string}`, name: string, symbol = 'NVDA'): OnchainFacts
   totalSupply: '1000000000000000000000000000', bytecodeHash: '0xabc0', asOfBlock: '51000000',
 });
 
-describe('classifyCollider (spec §5.1 mimicry criterion)', () => {
-  it('name equal to bare ticker mimics the official → impostor', () => {
-    expect(classifyCollider('NVDA', 'NVIDIA Robinhood Coin', 'NVDA')).toBe('impostor');
+describe('classifyCollider (mimicry criterion)', () => {
+  const OFFICIAL = 'NVIDIA • Robinhood Token';
+  it('symbol equal to the ticker and name equal to the bare ticker → impostor', () => {
+    expect(classifyCollider('NVDA', 'NVDA', OFFICIAL, 'NVDA')).toBe('impostor');
   });
-  it('name containing the official brand word → impostor', () => {
-    expect(classifyCollider('NVIDIA Robinhood Coin V2', 'NVIDIA Robinhood Coin', 'NVDA')).toBe('impostor');
+  it('symbol equal to the ticker and name naming the company or Robinhood → impostor', () => {
+    expect(classifyCollider('NVIDIA', 'NVDA', OFFICIAL, 'NVDA')).toBe('impostor');
+    expect(classifyCollider(' NVIDIA Robinhood Token ', 'nvda', OFFICIAL, 'NVDA')).toBe('impostor');
+    expect(classifyCollider('Circle Internet Group • Robinhoodtoken', 'CRCL', 'Circle Internet Group • Robinhood Token', 'CRCL')).toBe('impostor');
   });
-  it('declared different identity → unknown (manual review may upgrade to unrelated, never automatic)', () => {
-    expect(classifyCollider('No Value Degens Ape', 'NVIDIA Robinhood Coin', 'NVDA')).toBe('unknown');
+  it('a symbol other than the ticker is never enough, whatever the name says → unknown', () => {
+    expect(classifyCollider('NVIDIA AI', 'NVIDIA', OFFICIAL, 'NVDA')).toBe('unknown');
+    expect(classifyCollider('Apple', 'Apple', 'Apple • Robinhood Token', 'AAPL')).toBe('unknown');
   });
-  it('generic suffix word alone (e.g. "token") is never sufficient for mimicry — a name sharing ' +
-     'only a generic word with the official name must not auto-classify as impostor', () => {
-    expect(classifyCollider('Some Random Token', 'NVIDIA • Robinhood Token', 'NVDA')).toBe('unknown');
+  it('the ticker with an unrelated name → unknown (manual review may upgrade to unrelated, never automatic)', () => {
+    expect(classifyCollider('No Value Degens Ape', 'NVDA', OFFICIAL, 'NVDA')).toBe('unknown');
+    expect(classifyCollider('Some Random Token', 'NVDA', OFFICIAL, 'NVDA')).toBe('unknown');
+  });
+  it('the company name must be a whole word: "Applebee" is not Apple', () => {
+    expect(classifyCollider('Applebee', 'AAPL', 'Apple • Robinhood Token', 'AAPL')).toBe('unknown');
+  });
+  it('a name carrying another tokenized-stock issuer is left to a person → unknown', () => {
+    expect(classifyCollider('Hims & Hers Health - Backpack Securities', 'HIMS', 'Hims & Hers Health • Robinhood Token', 'HIMS')).toBe('unknown');
   });
 });
 
@@ -30,8 +40,8 @@ describe('buildRecords', () => {
   // NOTE: OFFICIAL/FAKE here are abstract fixture addresses used only to exercise buildRecords'
   // matching/classification mechanics — they do NOT reflect production data (the real seed's
   // official NVDA is 0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC). The real 0x72EAd0 collider
-  // scenario (controller ruling 4) is covered separately below, under
-  // "buildRecords — forced classification (controller ruling 4)".
+  // scenario is covered separately below, under
+  // "buildRecords — forced classification".
   const candidates: Candidate[] = [
     { chainId: 4663, address: OFFICIAL, ticker: 'NVDA', hintOfficial: true, source: 'seed', sourceUrl: 'https://docs.robinhood.com/chain/contracts/', sourceClass: 'catalog' },
     { chainId: 4663, address: FAKE, ticker: 'NVDA', source: 'dune', sourceUrl: 'https://dune.com/x' },
@@ -44,8 +54,8 @@ describe('buildRecords', () => {
   ]);
   const out = buildRecords({ candidates, facts: factsMap, treasuries: {}, today: '2026-09-02' });
 
-  it('official seed entry (source_class "catalog") becomes rpc-only, not verified — controller ruling 1: ' +
-     '"verified" requires source_class "docs", and nothing is docs-confirmed yet (Task 12\'s docs.robinhood.com fetch failed)', () => {
+  it('official seed entry (source_class "catalog") becomes rpc-only, not verified — ' +
+     '"verified" requires source_class "docs", and nothing is docs-confirmed yet (the docs.robinhood.com fetch failed)', () => {
     expect(out.records).toHaveLength(1);
     expect(out.records[0]).toMatchObject({
       ticker: 'NVDA', address: OFFICIAL, verification: 'rpc-only',
@@ -65,7 +75,7 @@ describe('buildRecords', () => {
   });
 });
 
-describe('buildRecords — verification tier from source_class (controller ruling 1)', () => {
+describe('buildRecords — verification tier from source_class', () => {
   it('a docs-sourced official candidate becomes verified', () => {
     const addr = '0x1111111111111111111111111111111111111a' as const;
     const candidates: Candidate[] = [
@@ -78,7 +88,59 @@ describe('buildRecords — verification tier from source_class (controller rulin
   });
 });
 
-describe('buildRecords — ticker resolution (controller ruling 2)', () => {
+describe('buildRecords — redemption_addresses (separate emission/redemption roles)', () => {
+  const addr = '0x4444444444444444444444444444444444444d' as const;
+  const treasuryAddr = '0x5555555555555555555555555555555555555e' as const;
+  const redemptionAddr = '0x6666666666666666666666666666666666666f' as const;
+
+  it('populates redemption_addresses from the treasuries map entry, disjoint from treasury_addresses', () => {
+    const candidates: Candidate[] = [
+      { chainId: 4663, address: addr, ticker: 'ROLE', hintOfficial: true, source: 'seed', sourceUrl: 'u', sourceClass: 'catalog' },
+    ];
+    const out = buildRecords({
+      candidates,
+      facts: new Map([[addr, facts(addr, 'Role Robinhood Coin', 'ROLE')]]),
+      treasuries: {
+        [`4663:${addr}`]: {
+          treasury_addresses: [treasuryAddr],
+          redemption_addresses: [redemptionAddr],
+          emission_mechanism: 'treasury',
+          evidence: 'test fixture',
+        },
+      },
+      today: '2026-09-09',
+    });
+    expect(out.records[0]).toMatchObject({
+      treasury_addresses: [treasuryAddr],
+      redemption_addresses: [redemptionAddr],
+    });
+  });
+
+  it('defaults to an empty array when the treasuries entry omits redemption_addresses (back-compat with not-yet-migrated entries)', () => {
+    const candidates: Candidate[] = [
+      { chainId: 4663, address: addr, ticker: 'ROLE', hintOfficial: true, source: 'seed', sourceUrl: 'u', sourceClass: 'catalog' },
+    ];
+    const out = buildRecords({
+      candidates,
+      facts: new Map([[addr, facts(addr, 'Role Robinhood Coin', 'ROLE')]]),
+      treasuries: { [`4663:${addr}`]: { treasury_addresses: [treasuryAddr], emission_mechanism: 'treasury', evidence: 'test fixture' } },
+      today: '2026-09-09',
+    });
+    expect(out.records[0].redemption_addresses).toEqual([]);
+  });
+
+  it('defaults to an empty array when the token has no treasuries entry at all', () => {
+    const out = buildRecords({
+      candidates: [{ chainId: 4663, address: addr, ticker: 'ROLE', hintOfficial: true, source: 'seed', sourceUrl: 'u', sourceClass: 'catalog' }],
+      facts: new Map([[addr, facts(addr, 'Role Robinhood Coin', 'ROLE')]]),
+      treasuries: {},
+      today: '2026-09-09',
+    });
+    expect(out.records[0].redemption_addresses).toEqual([]);
+  });
+});
+
+describe('buildRecords — ticker resolution', () => {
   const addrNoTicker = '0x2222222222222222222222222222222222222b' as const;
   const addrDiscrepancy = '0x3333333333333333333333333333333333333c' as const;
 
@@ -111,7 +173,7 @@ describe('buildRecords — ticker resolution (controller ruling 2)', () => {
   });
 });
 
-describe('buildRecords — forced classification (controller ruling 4)', () => {
+describe('buildRecords — forced classification', () => {
   // Real production addresses: 0xd0601CE157... is the real official NVDA (seed, hintOfficial: true).
   // 0x72EAd0... is the real ambiguous collider that must be FORCED to 'unknown' rather than run
   // through classifyCollider — even though its on-chain name ("NVIDIA Robinhood Coin") would
@@ -135,7 +197,7 @@ describe('buildRecords — forced classification (controller ruling 4)', () => {
   ]);
 
   it('sanity: classifyCollider alone would call this name an impostor of the official NVDA', () => {
-    expect(classifyCollider('NVIDIA Robinhood Coin', 'NVIDIA Robinhood Coin', 'NVDA')).toBe('impostor');
+    expect(classifyCollider('NVIDIA Robinhood Coin', 'NVDA', 'NVIDIA Robinhood Coin', 'NVDA')).toBe('impostor');
   });
 
   it("forced classification wins over classifyCollider's mimicry heuristic", () => {
@@ -149,7 +211,7 @@ describe('buildRecords — forced classification (controller ruling 4)', () => {
   });
 });
 
-describe('buildRecords — disclosed redaction of offensive on-chain names (controller ruling, post-Task-13)', () => {
+describe('buildRecords — disclosed redaction of offensive on-chain names', () => {
   // Mirrors the shape of the real production case (0xca7f5323..., whose live on-chain name()
   // is offensive) WITHOUT reproducing the actual slur in source: the test only needs to prove
   // the mechanism strips WHATEVER name a redact_name-flagged candidate carries, so a synthetic
@@ -189,5 +251,102 @@ describe('buildRecords — disclosed redaction of offensive on-chain names (cont
     // This declared identity does not equal the ticker and shares no brand word with the
     // official name, so classifyCollider still (correctly) calls it 'unknown', not 'impostor'.
     expect(out.impostors[0].classification).toBe('unknown');
+  });
+});
+
+describe('mergeSources', () => {
+  it('appends a fresh entry to existing history', () => {
+    const existing = [{ url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-01-01' }];
+    const merged = mergeSources(existing, { url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-09-11' });
+    expect(merged).toEqual([
+      { url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-01-01' },
+      { url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-09-11' },
+    ]);
+  });
+
+  it('does not duplicate a same-day rerun against the same source (identical url+as_of as the last entry)', () => {
+    const existing = [{ url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-09-11' }];
+    const merged = mergeSources(existing, { url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-09-11' });
+    expect(merged).toEqual(existing);
+  });
+
+  it('a different source URL still appends even on the same day', () => {
+    const existing = [{ url: 'https://old-source.example/', as_of: '2026-09-11' }];
+    const merged = mergeSources(existing, { url: 'https://new-source.example/', as_of: '2026-09-11' });
+    expect(merged).toHaveLength(2);
+  });
+});
+
+describe('findExistingRecord', () => {
+  const record = (overrides: Partial<RegistryRecord> = {}): RegistryRecord => ({
+    ticker: 'NVDA', name: 'NVIDIA Robinhood Coin', underlying: 'NVDA', issuer: 'robinhood',
+    chain_id: 4663, address: '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC', decimals: 18, standard: 'erc20',
+    dividend_mechanism: null, emission_mechanism: 'unknown', treasury_addresses: [], redemption_addresses: [],
+    oracle_feed: null, verification: 'rpc-only', status: 'active', first_seen: '2026-01-01',
+    sources: [{ url: 'u', as_of: '2026-01-01' }],
+    ...overrides,
+  });
+
+  it('matches on (chain_id, address) case-insensitively', () => {
+    const existing = [record()];
+    expect(findExistingRecord(existing, 4663, '0xD0601ce157db5bdc3162bbac2a2c8af5320d9eec')).toBe(existing[0]);
+  });
+
+  it('returns undefined when the address is not present', () => {
+    expect(findExistingRecord([record()], 4663, '0x0000000000000000000000000000000000000000')).toBeUndefined();
+  });
+
+  it('returns undefined when existingRecords is not passed at all', () => {
+    expect(findExistingRecord(undefined, 4663, '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC')).toBeUndefined();
+  });
+});
+
+describe('buildRecords — merge with existing records, not overwrite', () => {
+  const addr = '0x7777777777777777777777777777777777777a' as const;
+  const candidates: Candidate[] = [
+    { chainId: 4663, address: addr, ticker: 'MERG', hintOfficial: true, source: 'seed', sourceUrl: 'https://docs.robinhood.com/chain/contracts/', sourceClass: 'catalog' },
+  ];
+  const factsMap = new Map<string, OnchainFacts>([[addr.toLowerCase(), facts(addr, 'Merge Robinhood Coin', 'MERG')]]);
+
+  it('a token already in existingRecords keeps its ORIGINAL first_seen — a full rebuild must not treat it as newly discovered today', () => {
+    const existingRecords: RegistryRecord[] = [{
+      ticker: 'MERG', name: 'Merge Robinhood Coin', underlying: 'MERG', issuer: 'robinhood',
+      chain_id: 4663, address: addr, decimals: 18, standard: 'erc20', dividend_mechanism: null,
+      emission_mechanism: 'unknown', treasury_addresses: [], redemption_addresses: [], oracle_feed: null,
+      verification: 'rpc-only', status: 'active', first_seen: '2026-01-15',
+      sources: [{ url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-01-15' }],
+    }];
+
+    const out = buildRecords({ candidates, facts: factsMap, treasuries: {}, today: '2026-09-11', existingRecords });
+    expect(out.records).toHaveLength(1);
+    expect(out.records[0].first_seen).toBe('2026-01-15'); // NOT '2026-09-11' (today) — the bug this fixes
+  });
+
+  it('appends a fresh sources entry rather than discarding history', () => {
+    const existingRecords: RegistryRecord[] = [{
+      ticker: 'MERG', name: 'Merge Robinhood Coin', underlying: 'MERG', issuer: 'robinhood',
+      chain_id: 4663, address: addr, decimals: 18, standard: 'erc20', dividend_mechanism: null,
+      emission_mechanism: 'unknown', treasury_addresses: [], redemption_addresses: [], oracle_feed: null,
+      verification: 'rpc-only', status: 'active', first_seen: '2026-01-15',
+      sources: [{ url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-01-15' }],
+    }];
+
+    const out = buildRecords({ candidates, facts: factsMap, treasuries: {}, today: '2026-09-11', existingRecords });
+    expect(out.records[0].sources).toEqual([
+      { url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-01-15' },
+      { url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-09-11' },
+    ]);
+  });
+
+  it('a genuinely new token (no matching existingRecords entry) still gets first_seen/sources stamped with today — unaffected by the fix', () => {
+    const out = buildRecords({ candidates, facts: factsMap, treasuries: {}, today: '2026-09-11', existingRecords: [] });
+    expect(out.records[0].first_seen).toBe('2026-09-11');
+    expect(out.records[0].sources).toEqual([{ url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-09-11' }]);
+  });
+
+  it('existingRecords entirely omitted preserves the original always-stamp-today behavior (back-compat)', () => {
+    const out = buildRecords({ candidates, facts: factsMap, treasuries: {}, today: '2026-09-11' });
+    expect(out.records[0].first_seen).toBe('2026-09-11');
+    expect(out.records[0].sources).toEqual([{ url: 'https://docs.robinhood.com/chain/contracts/', as_of: '2026-09-11' }]);
   });
 });

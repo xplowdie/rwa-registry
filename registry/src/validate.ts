@@ -22,3 +22,4 @@ function run(validateFn: ValidateFunction, data: unknown): { ok: boolean; errors
 }
 export const validateRegistry = (data: unknown) => run(vReg, data);
 export const validateImpostors = (data: unknown) => run(vImp, data);
+export { isSafeImpostorTicker } from './impostor-ticker.js';

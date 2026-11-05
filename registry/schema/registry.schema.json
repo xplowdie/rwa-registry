@@ -8,7 +8,7 @@
                  "verification","status","first_seen","sources"],
     "additionalProperties": false,
     "properties": {
-      "ticker": { "type": "string", "minLength": 1 },
+      "ticker": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9.-]{0,15}$" },
       "name": { "type": "string", "minLength": 1 },
       "underlying": { "type": "string" },
       "issuer": { "type": "string" },
@@ -21,6 +21,7 @@
         "additionalProperties": false } ] },
       "emission_mechanism": { "enum": ["treasury", "direct-mint", "unknown"] },
       "treasury_addresses": { "type": "array", "items": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" } },
+      "redemption_addresses": { "type": "array", "items": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" } },
       "oracle_feed": { "oneOf": [ { "type": "null" }, { "type": "object",
         "required": ["provider","address"], "properties": { "provider": { "type": "string" },
         "address": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" } }, "additionalProperties": false } ] },

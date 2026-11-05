@@ -6,7 +6,7 @@
     "required": ["ticker","name","chain_id","address","classification","evidence","sources"],
     "additionalProperties": false,
     "properties": {
-      "ticker": { "type": "string" },
+      "ticker": { "type": "string", "pattern": "^(?![=+@-])[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\uFEFF\\uFFF9-\\uFFFB]+$", "$comment": "attacker-chosen symbols: any letters, digits or punctuation, but no control, bidi or invisible formatting character and no leading formula character" },
       "name": { "type": "string" },
       "chain_id": { "type": "integer" },
       "address": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },

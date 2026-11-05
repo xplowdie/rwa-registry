@@ -1,4 +1,5 @@
-import { keccak256, parseAbi, type PublicClient } from 'viem';
+import { createPublicClient, http, keccak256, parseAbi, type PublicClient } from 'viem';
+import { RH_RPC } from './chains.js';
 import type { Address, OnchainFacts } from './types.js';
 
 const erc20 = parseAbi([
@@ -21,4 +22,11 @@ export async function verifyToken(client: PublicClient, address: Address): Promi
     address, name, symbol, decimals: Number(decimals),
     totalSupply: totalSupply.toString(), bytecodeHash: keccak256(code), asOfBlock: block.toString(),
   };
+}
+
+/** A live on-chain reader for `verifyToken` over `rpcUrl` (default: Robinhood Chain). Lives here so
+ * callers outside registry/ (collector/scripts) do not create a viem client from their own viem copy. */
+export function rpcFactsReader(rpcUrl: string = RH_RPC): (address: Address) => Promise<OnchainFacts> {
+  const client = createPublicClient({ transport: http(rpcUrl, { timeout: 20_000 }) });
+  return (address) => verifyToken(client, address);
 }
