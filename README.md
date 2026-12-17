@@ -1,5 +1,10 @@
 # rwa-registry
 
+**Archived.** This copy stopped at 203 tokens. The registry is maintained in
+[xplowdie/pegproof](https://github.com/xplowdie/pegproof/tree/main/registry), and pegproof's findings, with the
+transactions behind them, are at [pegproof.com](https://pegproof.com). The API, MCP server and `verify.sh` that
+this README names are no longer served.
+
 An on-chain-verified registry of tokenized-stock contracts.
 
 **Scope:** Robinhood Chain (chain id `4663`): 203 Robinhood Stock Tokens, plus 102 known contracts
